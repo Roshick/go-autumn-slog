@@ -1,6 +1,0 @@
-project_name: go-autumn-slog
-
-release:
-  github:
-    owner: Roshick
-    name: go-autumn-slog
