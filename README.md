@@ -74,6 +74,11 @@ Setting the preferred logger can be prioritized in three ways:
    slog.SetDefault(myLogger)
    ```
 
+Each `With` and `WithErr` call derives an independent fluent logger chain. You
+can safely keep a base chain and derive multiple chains from it without fields
+leaking between log entries. Passing `nil` to `WithErr` leaves the chain
+unchanged.
+
 ### Level
 
 Expands the default slog levels to include:
@@ -94,6 +99,13 @@ Custom handlers provided by this library can be used independently of the entire
 #### Callback
 
 A handler that wraps another handler, allowing registration of callback functions of the type `func(ctx context.Context, record *slog.Record) error`. These callbacks can modify the slog record and add context values, useful for adding consistent tracing information.
+
+If a callback returns an error, callback processing stops and the record is not
+passed to the wrapped handler. A direct call to `Handler.Handle` returns that
+error; methods on `slog.Logger` do not expose handler errors, so the record is
+dropped without an error being returned to the logging caller. Callback
+registrations require unique keys, and handlers derived with `WithAttrs` or
+`WithGroup` retain an independent snapshot of the registered callbacks.
 
 #### Noop
 
