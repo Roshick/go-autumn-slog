@@ -33,12 +33,13 @@ func NewConfig() *Config {
 
 func (c *Config) HandlerOptions() *slog.HandlerOptions {
 	replaceAttr := func(_ []string, attr slog.Attr) slog.Attr {
-		if attr.Key == slog.TimeKey {
+		if attr.Key == slog.TimeKey && attr.Value.Kind() == slog.KindTime && c.TimeTransformer != nil {
 			attr.Value = slog.TimeValue(c.TimeTransformer(attr.Value.Time()))
 		}
 		if attr.Key == slog.LevelKey {
-			logLevel := attr.Value.Any().(slog.Level)
-			attr.Value = slog.StringValue(level.LogLevelToString(level.LogLevel(logLevel)))
+			if logLevel, ok := attr.Value.Any().(slog.Level); ok {
+				attr.Value = slog.StringValue(level.LogLevelToString(level.LogLevel(logLevel)))
+			}
 		}
 		if mappedKey, ok := c.LogAttributeKeyMappings[attr.Key]; ok {
 			attr.Key = mappedKey

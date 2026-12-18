@@ -80,71 +80,66 @@ type withContext struct {
 }
 
 func (w *withContext) Trace() auloggingapi.LeveledLoggingImplementation {
-	return &withLevel{
-		withContext: w,
-		level:       level.Trace,
-	}
+	return w.at(level.Trace)
 }
 
 func (w *withContext) Debug() auloggingapi.LeveledLoggingImplementation {
-	return &withLevel{
-		withContext: w,
-		level:       slog.LevelDebug,
-	}
+	return w.at(slog.LevelDebug)
 }
 
 func (w *withContext) Info() auloggingapi.LeveledLoggingImplementation {
-	return &withLevel{
-		withContext: w,
-		level:       slog.LevelInfo,
-	}
+	return w.at(slog.LevelInfo)
 }
 
 func (w *withContext) Warn() auloggingapi.LeveledLoggingImplementation {
-	return &withLevel{
-		withContext: w,
-		level:       slog.LevelWarn,
-	}
+	return w.at(slog.LevelWarn)
 }
 
 func (w *withContext) Error() auloggingapi.LeveledLoggingImplementation {
-	return &withLevel{
-		withContext: w,
-		level:       slog.LevelError,
-	}
+	return w.at(slog.LevelError)
 }
 
 func (w *withContext) Fatal() auloggingapi.LeveledLoggingImplementation {
-	return &withLevel{
-		withContext: w,
-		level:       level.Fatal,
-	}
+	return w.at(level.Fatal)
 }
 
 func (w *withContext) Panic() auloggingapi.LeveledLoggingImplementation {
+	return w.at(level.Panic)
+}
+
+func (w *withContext) at(logLevel slog.Level) auloggingapi.LeveledLoggingImplementation {
 	return &withLevel{
-		withContext: w,
-		level:       level.Panic,
+		ctx:    w.ctx,
+		logger: w.logger,
+		level:  logLevel,
 	}
 }
 
 // withLevel
 
 type withLevel struct {
-	*withContext
-	level slog.Level
+	ctx    context.Context
+	logger *slog.Logger
+	level  slog.Level
 }
 
 func (w *withLevel) WithErr(err error) auloggingapi.LeveledLoggingImplementation {
-	if err != nil {
-		w.logger = w.logger.With(ErrorKey, err.Error())
+	if err == nil {
+		return w
 	}
-	return w
+	return &withLevel{
+		ctx:    w.ctx,
+		logger: w.logger.With(ErrorKey, err.Error()),
+		level:  w.level,
+	}
 }
 
 func (w *withLevel) With(key string, value string) auloggingapi.LeveledLoggingImplementation {
-	w.logger = w.logger.With(key, value)
-	return w
+	return &withLevel{
+		ctx:    w.ctx,
+		logger: w.logger.With(key, value),
+		level:  w.level,
+	}
 }
 
 func (w *withLevel) Print(v ...any) {

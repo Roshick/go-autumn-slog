@@ -3,8 +3,10 @@ package callbackhandler_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -53,6 +55,65 @@ func TestHandler_RegisterContextCallback_ProducesErrorOnDuplicateCallbackRegistr
 		return nil
 	}, "test")
 	assert.Errorf(t, err, "failed to register callback with key test: callback with such key already exists")
+}
+
+func TestHandler_RegisterContextCallback_OnlyOneConcurrentRegistrationSucceeds(t *testing.T) {
+	callbackHandler := callbackhandler.New(newTestHandler(io.Discard, slog.LevelInfo))
+	const registrations = 32
+	start := make(chan struct{})
+	results := make(chan error, registrations)
+	var wg sync.WaitGroup
+	for i := 0; i < registrations; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			results <- callbackHandler.RegisterContextCallback(func(context.Context, *slog.Record) error {
+				return nil
+			}, "shared-key")
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+
+	succeeded := 0
+	for err := range results {
+		if err == nil {
+			succeeded++
+		} else {
+			assert.ErrorContains(t, err, "callback with such key already exists")
+		}
+	}
+	assert.Equal(t, 1, succeeded)
+}
+
+func TestHandler_CallbackErrorDropsRecord(t *testing.T) {
+	t.Run("direct Handle returns the callback error", func(t *testing.T) {
+		var output bytes.Buffer
+		callbackHandler := callbackhandler.New(newTestHandler(&output, slog.LevelInfo))
+		callbackErr := errors.New("reject record")
+		assert.NoError(t, callbackHandler.RegisterContextCallback(func(context.Context, *slog.Record) error {
+			return callbackErr
+		}, "reject"))
+
+		err := callbackHandler.Handle(context.Background(), slog.NewRecord(time.Now(), slog.LevelInfo, "dropped", 0))
+		assert.ErrorIs(t, err, callbackErr)
+		assert.Empty(t, output.String(), "records with callback errors must not reach the wrapped handler")
+	})
+
+	t.Run("slog.Logger drops the record without exposing the error", func(t *testing.T) {
+		var output bytes.Buffer
+		callbackHandler := callbackhandler.New(newTestHandler(&output, slog.LevelInfo))
+		assert.NoError(t, callbackHandler.RegisterContextCallback(func(context.Context, *slog.Record) error {
+			return errors.New("reject record")
+		}, "reject"))
+
+		assert.NotPanics(t, func() {
+			slog.New(callbackHandler).Info("dropped")
+		})
+		assert.Empty(t, output.String(), "slog.Logger does not expose Handle errors and the record is dropped")
+	})
 }
 
 func TestHandler_DeregisterContextCallback(t *testing.T) {

@@ -23,10 +23,9 @@ func New(wrappedHandler slog.Handler) *Handler {
 }
 
 func (h *Handler) RegisterContextCallback(callback CallbackFunc, callbackKey string) error {
-	if _, ok := h.callbacks.Load(callbackKey); ok {
+	if _, loaded := h.callbacks.LoadOrStore(callbackKey, callback); loaded {
 		return fmt.Errorf("failed to register callback with key %s: callback with such key already exists", callbackKey)
 	}
-	h.callbacks.Store(callbackKey, callback)
 	return nil
 }
 
