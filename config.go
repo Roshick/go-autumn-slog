@@ -7,8 +7,9 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/Roshick/go-autumn-slog/level"
 	"github.com/caarlos0/env/v11"
+
+	"github.com/Roshick/go-autumn-slog/level"
 )
 
 type LogType int64
@@ -24,7 +25,7 @@ type Config struct {
 	LogStyle                LogType           `env:"LOG_STYLE"                  envDefault:"PLAIN"`
 	LogLevel                level.LogLevel    `env:"LOG_LEVEL"                  envDefault:"INFO"`
 	LogAttributeKeyMappings map[string]string `env:"LOG_ATTRIBUTE_KEY_MAPPINGS" envDefault:"{\"time\":\"@timestamp\",\"level\":\"log.level\",\"msg\":\"message\",\"error\":\"error.message\"}"`
-	TimeTransformer         TimeTransformer   `env:"LOG_TIME_TRANSFORMER" envDefault:"UTC"`
+	TimeTransformer         TimeTransformer   `env:"LOG_TIME_TRANSFORMER"       envDefault:"UTC"`
 }
 
 func NewConfig() *Config {
@@ -56,16 +57,16 @@ func (c *Config) HandlerOptions() *slog.HandlerOptions {
 func (c *Config) ObtainValuesFromEnv() error {
 	return env.ParseWithOptions(c, env.Options{
 		FuncMap: map[reflect.Type]env.ParserFunc{
-			reflect.TypeOf(LogType(0)): func(v string) (any, error) {
+			reflect.TypeFor[LogType](): func(v string) (any, error) {
 				return parseLogType(v)
 			},
-			reflect.TypeOf(level.LogLevel(0)): func(v string) (any, error) {
+			reflect.TypeFor[level.LogLevel](): func(v string) (any, error) {
 				return level.ParseLogLevel(v)
 			},
-			reflect.TypeOf(map[string]string{}): func(v string) (any, error) {
+			reflect.TypeFor[map[string]string](): func(v string) (any, error) {
 				return parseLogAttributeKeyMappings(v)
 			},
-			reflect.TypeOf(TimeTransformer(nil)): func(v string) (any, error) {
+			reflect.TypeFor[TimeTransformer](): func(v string) (any, error) {
 				return parseTimeTransformer(v)
 			},
 		},

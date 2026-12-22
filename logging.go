@@ -76,6 +76,7 @@ func (l *Logging) NoCtx() auloggingapi.ContextAwareLoggingImplementation {
 
 type withContext struct {
 	*Logging
+
 	ctx context.Context
 }
 
@@ -160,7 +161,9 @@ type contextKey struct{}
 
 func FromContext(ctx context.Context) *slog.Logger {
 	if value := ctx.Value(contextKey{}); value != nil {
-		return value.(*slog.Logger)
+		if logger, ok := value.(*slog.Logger); ok {
+			return logger
+		}
 	}
 	return nil
 }

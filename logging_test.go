@@ -11,8 +11,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Roshick/go-autumn-slog"
 	"github.com/stretchr/testify/assert"
+
+	logging "github.com/Roshick/go-autumn-slog"
 )
 
 type synchronizedBuffer struct {
@@ -37,6 +38,8 @@ func testLogger(writer *synchronizedBuffer) *slog.Logger {
 }
 
 func TestLogging_FluentAttributesAreIsolated(t *testing.T) {
+	t.Parallel()
+
 	var output synchronizedBuffer
 	base := logging.New().WithLogger(testLogger(&output)).NoCtx()
 	sharedLevel := base.Info()
@@ -59,6 +62,8 @@ func TestLogging_FluentAttributesAreIsolated(t *testing.T) {
 }
 
 func TestLogging_ContextLoggerTakesPrecedence(t *testing.T) {
+	t.Parallel()
+
 	var defaultOutput, contextOutput synchronizedBuffer
 	defaultLogger := testLogger(&defaultOutput)
 	contextLogger := testLogger(&contextOutput)
@@ -71,11 +76,13 @@ func TestLogging_ContextLoggerTakesPrecedence(t *testing.T) {
 }
 
 func TestLogging_SharedFluentChainCanBeReusedConcurrently(t *testing.T) {
+	t.Parallel()
+
 	const workers = 32
 	var output synchronizedBuffer
 	sharedLevel := logging.New().WithLogger(testLogger(&output)).NoCtx().Info()
 	var wg sync.WaitGroup
-	for i := 0; i < workers; i++ {
+	for i := range workers {
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
@@ -90,9 +97,9 @@ func TestLogging_SharedFluentChainCanBeReusedConcurrently(t *testing.T) {
 	for _, line := range lines {
 		assert.Contains(t, line, `msg="concurrent entry"`)
 		var worker string
-		for _, field := range strings.Fields(line) {
-			if strings.HasPrefix(field, "worker=") {
-				worker = strings.TrimPrefix(field, "worker=")
+		for field := range strings.FieldsSeq(line) {
+			if after, ok := strings.CutPrefix(field, "worker="); ok {
+				worker = after
 			}
 		}
 		assert.NotEmpty(t, worker, "each record should contain its own worker attribute")
@@ -102,6 +109,8 @@ func TestLogging_SharedFluentChainCanBeReusedConcurrently(t *testing.T) {
 }
 
 func TestLogging_ForwardsLevelAndFormattedMessage(t *testing.T) {
+	t.Parallel()
+
 	var output synchronizedBuffer
 	logger := logging.New().WithLogger(testLogger(&output)).NoCtx()
 	logger.Info().Print("plain message")
@@ -116,11 +125,13 @@ func TestLogging_ForwardsLevelAndFormattedMessage(t *testing.T) {
 }
 
 func TestLogging_ConcurrentMessagesRemainDistinct(t *testing.T) {
+	t.Parallel()
+
 	var output synchronizedBuffer
 	logger := logging.New().WithLogger(testLogger(&output)).NoCtx()
 	const count = 4
 	var wg sync.WaitGroup
-	for i := 0; i < count; i++ {
+	for i := range count {
 		wg.Add(1)
 		go func(index int) {
 			defer wg.Done()
@@ -131,7 +142,7 @@ func TestLogging_ConcurrentMessagesRemainDistinct(t *testing.T) {
 
 	lines := strings.Split(strings.TrimSpace(output.String()), "\n")
 	assert.Len(t, lines, count)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		found := false
 		for _, line := range lines {
 			if strings.Contains(line, fmt.Sprintf("level=INFO msg=entry-%d", i)) {
