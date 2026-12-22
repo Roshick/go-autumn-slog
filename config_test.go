@@ -2,13 +2,16 @@ package logging_test
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/Roshick/go-autumn-slog"
-	"github.com/Roshick/go-autumn-slog/level"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	logging "github.com/Roshick/go-autumn-slog"
+	"github.com/Roshick/go-autumn-slog/level"
 )
 
 func TestObtainDefaultConfig_TextHandler(t *testing.T) {
@@ -19,13 +22,13 @@ func TestObtainDefaultConfig_TextHandler(t *testing.T) {
 	config := logging.NewConfig()
 
 	err := config.ObtainValuesFromEnv()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, level.Fatal, config.HandlerOptions().Level)
 
 	result := bytes.NewBuffer(nil)
 	handler := slog.NewTextHandler(result, config.HandlerOptions())
 	logger := slog.New(handler)
-	logger.Log(nil, level.Panic, "this is a test")
+	logger.Log(context.Background(), level.Panic, "this is a test")
 	assert.Equal(t, "@timestamp=0001-01-01T00:00:00.000Z level=PANIC msg=\"this is a test\"\n", result.String())
 }
 
@@ -37,17 +40,23 @@ func TestObtainDefaultConfig_JSONHandler(t *testing.T) {
 	config := logging.NewConfig()
 
 	err := config.ObtainValuesFromEnv()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, level.Fatal, config.HandlerOptions().Level)
 
 	result := bytes.NewBuffer(nil)
 	handler := slog.NewJSONHandler(result, config.HandlerOptions())
 	logger := slog.New(handler)
-	logger.Log(nil, level.Panic, "this is a test")
-	assert.Equal(t, "{\"@timestamp\":\"0001-01-01T00:00:00Z\",\"level\":\"PANIC\",\"msg\":\"this is a test\"}\n", result.String())
+	logger.Log(context.Background(), level.Panic, "this is a test")
+	assert.JSONEq(
+		t,
+		"{\"@timestamp\":\"0001-01-01T00:00:00Z\",\"level\":\"PANIC\",\"msg\":\"this is a test\"}\n",
+		result.String(),
+	)
 }
 
 func TestHandlerOptions_HandlesDirectConfigAndApplicationFields(t *testing.T) {
+	t.Parallel()
+
 	config := logging.NewConfig()
 	config.LogAttributeKeyMappings = map[string]string{
 		"time":  "@timestamp",
