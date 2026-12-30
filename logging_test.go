@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	logging "github.com/Roshick/go-autumn-slog"
 )
@@ -152,4 +153,39 @@ func TestLogging_ConcurrentMessagesRemainDistinct(t *testing.T) {
 		}
 		assert.True(t, found, "missing message for entry %d", i)
 	}
+}
+
+func TestLoggingAllLevelMethodsProduceRecords(t *testing.T) {
+	t.Parallel()
+
+	var output synchronizedBuffer
+	base := logging.New().WithLogger(testLogger(&output)).NoCtx()
+	base.Trace().Print("trace entry")
+	base.Debug().Print("debug entry")
+	base.Fatal().Print("fatal entry")
+	base.Panic().Print("panic entry")
+
+	lines := strings.Split(strings.TrimSpace(output.String()), "\n")
+	assert.Len(t, lines, 4)
+	assert.Contains(t, lines[0], `msg="trace entry"`)
+	assert.Contains(t, lines[1], `msg="debug entry"`)
+	assert.Contains(t, lines[2], `msg="fatal entry"`)
+	assert.Contains(t, lines[3], `msg="panic entry"`)
+}
+
+func TestNewLoggerFromEnv(t *testing.T) {
+	t.Setenv("LOG_STYLE", "JSON")
+	jsonLogger, err := logging.NewLoggerFromEnv()
+	require.NoError(t, err)
+	assert.NotNil(t, jsonLogger)
+
+	t.Setenv("LOG_STYLE", "PLAIN")
+	plainLogger, err := logging.NewLoggerFromEnv()
+	require.NoError(t, err)
+	assert.NotNil(t, plainLogger)
+
+	t.Setenv("LOG_STYLE", "bogus")
+	failedLogger, err := logging.NewLoggerFromEnv()
+	require.Error(t, err)
+	assert.Nil(t, failedLogger)
 }
